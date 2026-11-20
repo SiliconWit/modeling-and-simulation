@@ -499,7 +499,7 @@ The residuals are measured minus model at every reading. Their pattern shows wha
 If the residuals look random and their standard deviation matches the known noise, the model has taken all the information that the record holds.
 
 :::tip[Instrument it]
-An identified model is only as good as the record it comes from. Apply a known input and record the response with an [encoder, accelerometer, or load cell sampled at a steady rate](/education/sensor-actuator-interfacing-stm32/): noise and uneven sample timing go straight into the parameters. A model that passed the test on a second recording then predicts the machine you [keep monitoring](/education/iot-systems/) on [siliconwit.io](https://siliconwit.io), and a growing difference between model and machine is an early sign of a fault.
+An identified model is only as good as the record it comes from. Apply a known input and record the response with an [encoder, accelerometer, or load cell sampled at a steady rate](/education/sensor-actuator-interfacing-stm32/): noise and uneven sample timing go straight into the parameters. A model that passed the test on a second recording then predicts the machine you keep monitoring, with the readings going to [a broker you run](/education/iot-systems/) or to [siliconwit.io](https://siliconwit.io), our monitoring service, which works with any MQTT client. A growing difference between model and machine is an early sign of a fault.
 :::
 
 ## Using Your Own Data
