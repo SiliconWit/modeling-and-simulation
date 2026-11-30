@@ -552,7 +552,7 @@ The steady-state formula says where the temperature ends, not how it gets there.
 3. **Thermal cycling**: Repeated heating and cooling causes mechanical stress (solder joint fatigue). The simulation shows the temperature swing, which drives reliability calculations.
 
 :::tip[Instrument it]
-A thermal model predicts a junction or board temperature; the only way to know it is right is to measure the real one. Place an NTC thermistor or a TMP117 on the hot component and another on the heat-sink base, or a thermocouple with a MAX31855 for anything above 125 C, exactly where the model puts a node. The [MCU that reads them](/education/sensor-actuator-interfacing-stm32/) confirms the model, can then [trend the temperature](/education/iot-systems/) on a broker you run, and throttles the part itself before it cooks.
+A thermal model predicts a junction or board temperature, and only a measurement tells you it is right. Place a TMP117 or an NTC thermistor on the hot component and another on the heat sink base, or a thermocouple with a MAX31855 for anything above 125 °C, exactly where the model puts a node. Compare the measured rise with the model at two or three power levels, and let the board itself throttle the part before it overheats. Any logger can keep the readings; [siliconwit.io](https://siliconwit.io), our monitoring service, keeps them as a record that shows a fan or a thermal pad failing as a slow rise.
 :::
 
 ## Experiments to Try

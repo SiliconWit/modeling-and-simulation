@@ -419,7 +419,7 @@ Before you trust a filter in a device, check two things with `lfilter`:
 - Pass the shortest real event you must detect through it. If the event comes out much smaller, the filter is hiding it.
 
 :::tip[Instrument it]
-The first real signal these filters meet is often vibration. Simulate the anti-alias filter you will use, then give it a real accelerometer signal. With the sampling and the filter correct on the [device that captures the signal](/education/sensor-actuator-interfacing-stm32/), the device can [report the spectrum](/education/iot-systems/) to a broker you run in place of every raw sample.
+The first real signal these filters meet is often vibration. Simulate the anti-alias filter you will use, then feed it a real signal from an ADXL1002 stud-mounted on a motor bearing housing, sampled at least two and a half times the highest frequency you need. With the sampling and the filter right on the device, it can report the spectrum lines and the RMS in place of every raw sample. The [machine condition monitor](/build/machine-condition-monitor/) build is this pipeline on a real motor or pump.
 :::
 
 ## Filter Design Guidelines

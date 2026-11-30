@@ -708,7 +708,7 @@ Expected auto-tuner output:
 </Tabs>
 
 :::tip[Instrument it]
-A controller you simulate assumes a perfect measurement; the real loop closes on a real sensor, and that sensor decides whether the loop holds steady or buzzes. Sample the feedback (an encoder for position, an IMU for angle, a current sensor for torque) fast enough and with little enough delay that the phase margin survives, because sensor latency and noise are what turn a clean simulation into an oscillating machine. The [STM32 or ESP32 running the loop](/education/sensor-actuator-interfacing-stm32/) can also [stream the setpoint and error](/education/iot-systems/) to a broker you run so you tune it on real data.
+A simulated controller assumes a perfect measurement; the real loop closes on a real sensor, and that sensor decides whether the loop holds steady or buzzes. Sample the feedback (a quadrature encoder on the motor shaft for position, an MPU6050 on the body for angle, an INA219 for current) fast enough and with little enough delay that the phase margin survives, because latency and noise turn a clean simulation into an oscillating machine. Log the setpoint, the measurement and the error at the loop rate for a few minutes and compare them with the simulated step response. Any MQTT broker you run can take a slower copy for tuning; the [remote motor controller](/build/remote-motor-controller/) build shows a real controller that reports what the motor actually did.
 :::
 
 ## From Simulation to Firmware

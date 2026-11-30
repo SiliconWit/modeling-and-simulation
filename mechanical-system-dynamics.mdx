@@ -499,7 +499,7 @@ No loop either, but the velocity stays small all the way, so the return takes lo
 </Tabs>
 
 :::tip[Instrument it]
-A dynamics model predicts how a structure or mechanism moves: its natural frequencies and its response to a push. You confirm it by measuring. Tap the real part and read the ringdown with an accelerometer (an ADXL345 to start, an ADXL355 for low noise), and the peaks in the spectrum should land on the frequencies you simulated; if they do not, your stiffness or mass assumptions are off. The [device reading the accelerometer](/education/sensor-actuator-interfacing-stm32/) turns the model into something you can check against the real machine. As the machine wears, send the peak frequencies over MQTT to [a broker you run](/education/iot-systems/), or to [siliconwit.io](https://siliconwit.io), our monitoring service, to keep the record that shows them shift; it works with any MQTT client.
+A dynamics model predicts how a structure or mechanism moves, and you confirm it by measuring. Fix an accelerometer (an ADXL345 to start, an ADXL355 for low noise) to the part with a stud or stiff wax, tap the part with a small hammer, and read the ringdown: the peaks in the spectrum should land on the natural frequencies you simulated, and if they do not, your stiffness or mass assumptions are off. As the machine wears or loosens, those peaks shift. Any logger can keep the peak frequencies; [siliconwit.io](https://siliconwit.io), our monitoring service, keeps them as a record that shows the shift over months.
 :::
 
 ## Why the Optimal Damping Is Not Exactly 1.0
