@@ -488,6 +488,126 @@ Without it, you only get the solver's own time steps, which are unevenly spaced.
   </Card>
 </CardGrid>
 
+## Practice problems
+
+Each problem uses the workflow of this lesson: write the rule as an ODE, step it forward, stop at an event, and check the answer against a case you can solve by hand.
+
+### Problem 1: How long a cold room stays safe after a power cut
+
+The compressor of a cold room stops when the power fails. The room warms toward the outside air, and food must be moved before the air inside reaches 8 °C. Step the model by hand first, so you see what a solver does inside each step.
+
+**Given:**
+- Room temperature at the power cut $T_0 = 2$ °C, outside air $T_a = 30$ °C
+- Time constant of the room (walls, air and stored food) $\tau = 5$ h
+- Rule: $\dfrac{dT}{dt} = \dfrac{T_a - T}{\tau}$
+- Safe limit $T_\text{limit} = 8$ °C; hand step $h = 0.5$ h
+
+**Find:** the time to reach 8 °C, first with forward Euler steps of 0.5 h, then exactly.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **First Euler step.** Forward Euler takes the rate at the start of the step and holds it for the whole step:
+
+   $$T_1 = T_0 + h\,\frac{T_a - T_0}{\tau} = 2 + 0.5 \times \frac{28}{5} = 4.80 \text{ °C}$$ ✅
+
+2. **Next steps.** The same rule, each time from the new temperature:
+
+   $$T_2 = 4.80 + 0.5 \times \frac{25.2}{5} = 7.32 \text{ °C}, \qquad T_3 = 7.32 + 0.5 \times \frac{22.68}{5} = 9.59 \text{ °C}$$
+
+   The limit is crossed between 1.0 h and 1.5 h. A straight line between the two points gives $t \approx 1.0 + 0.5 \times \dfrac{8 - 7.32}{9.59 - 7.32} = 1.15$ h. ✅
+
+3. **Exact answer.** This ODE has the solution $T(t) = T_a - (T_a - T_0)e^{-t/\tau}$. Set $T = 8$ °C:
+
+   $$t = -\tau \ln\left(1 - \frac{T_\text{limit} - T_0}{T_a - T_0}\right) = -5 \ln\left(1 - \frac{6}{28}\right) = 1.206 \text{ h}$$
+
+   `solve_ivp` with an event at $T - 8 = 0$ returns the same 1.206 h. ✅
+
+4. **Answer and check.** <span data-check="1.206" data-unit="h" data-label="Time to reach 8 °C" /> The room stays below 8 °C for about 1.2 h (72 min). Euler with 0.5 h steps reads each temperature about 0.2 °C high, because it holds the fastest rate (at the start of the step) for the whole step, and so it says the limit comes about 3 minutes early. Check: the room needs $6/28 = 21\%$ of its full rise, and a first-order system makes 21% of its rise in about $0.24\tau$. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: Time to drain a process tank
+
+A tank of cleaning liquid drains by gravity through a valve at the bottom before a batch change. The operator wants to know how long the drain takes, so that the next batch can be planned. The flow falls as the level falls, so dividing the volume by the starting flow gives the wrong answer.
+
+```text
+      ┌───────────────┐
+      │               │
+      │~~~~~~~~~~~~~~~│ ▲
+      │    liquid     │ │ h (starts at 1.8 m)
+      │               │ │
+      └──────┬─┬──────┘ ▼
+             │ │  outlet, 30 mm bore
+             ▼
+```
+
+**Given:**
+- Tank cross-section area $A = 0.8$ m², start level $h_0 = 1.8$ m, stop level $h_1 = 0.2$ m (pump intake)
+- Outlet bore $d = 30$ mm, discharge coefficient $C_d = 0.62$, $g = 9.81$ m/s²
+- Rule (Torricelli): $A\,\dfrac{dh}{dt} = -C_d\,a\sqrt{2gh}$, with outlet area $a = \pi d^2/4$
+
+**Find:** the time to drain from 1.8 m to 0.2 m.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Outlet area and the constant of the rule.**
+
+   $$a = \frac{\pi (0.030)^2}{4} = 7.069 \times 10^{-4} \text{ m}^2, \qquad k = \frac{C_d\,a}{A} = \frac{0.62 \times 7.069 \times 10^{-4}}{0.8} = 5.478 \times 10^{-4}$$ ✅
+
+2. **Write the ODE for the solver.** The state is the level $h$, and the rule is $\dot{h} = -k\sqrt{2gh}$. An event function `h - 0.2` with `terminal = True` stops the run at the pump intake. ✅
+
+3. **Solve.** `solve_ivp` from $h = 1.8$ m stops at $t = 737.2$ s. ✅
+
+4. **Check by hand.** This ODE can be separated: $dh/\sqrt{h} = -k\sqrt{2g}\,dt$, which gives
+
+   $$t = \frac{2\left(\sqrt{h_0} - \sqrt{h_1}\right)}{k\sqrt{2g}} = \frac{2\,(1.3416 - 0.4472)}{5.478 \times 10^{-4} \times 4.429} = 737.2 \text{ s}$$ ✅
+
+5. **Answer and check.** <span data-check="737.2" data-unit="s" data-label="Drain time" /> The drain takes 737 s, about 12.3 minutes. Check: the tank holds $0.8 \times 1.6 = 1.28$ m³ (1280 L) above the intake, and the starting flow is 2.60 L/s, so "volume divided by starting flow" says 8.2 minutes. That estimate is 4 minutes short, because the flow falls with $\sqrt{h}$. To halve the drain time, the outlet area must double, a bore of about 42 mm. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: Runtime of an asset tracker with short radio bursts
+
+An asset tracker uses the cell of this lesson. It sleeps at 5 mA and wakes once a minute for a 1 s cellular transmission at 1.5 A. The average current is small, but the bursts are large, and the voltage drop in each burst decides when the tracker stops.
+
+**Given:**
+- The cell model of this lesson: $Q = 3.0$ Ah, $R_\text{internal} = 0.05$ Ω, cutoff 3.0 V
+- $V_\text{OCV} = 3.0 + 0.55\,\text{SOC} + 0.95\,\text{SOC}^2 - 0.30\,\text{SOC}^3$ V
+- Load: 1.5 A for 1 s, then 5 mA for 59 s, repeated
+
+**Find:** the runtime, and how it compares with "capacity divided by average current".
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Average current and the simple estimate.**
+
+   $$I_\text{avg} = \frac{1.5 \times 1 + 0.005 \times 59}{60} = 0.02992 \text{ A}, \qquad t_\text{simple} = \frac{3.0}{0.02992} = 100.3 \text{ h}$$ ✅
+
+2. **Find where the cutoff happens.** The terminal voltage is lowest during a burst. The tracker stops at the first burst where $V_\text{OCV} - 1.5 \times 0.05 = 3.0$ V, so where $V_\text{OCV} = 3.075$ V. Solving the cubic for SOC (with `brentq`):
+
+   $$0.55\,\text{SOC} + 0.95\,\text{SOC}^2 - 0.30\,\text{SOC}^3 = 0.075 \quad\Rightarrow\quad \text{SOC}_\text{cut} = 0.1145$$ ✅
+
+3. **Simulate the runtime.** Step the SOC rule $d\,\text{SOC}/dt = -I/(Q \times 3600)$ through each burst and each sleep, and stop at the burst where the SOC reaches 0.1145. The run stops at 88.78 h. As a hand check, $(1 - 0.1145) \times 100.3 = 88.8$ h. ✅
+
+4. **Answer and check.** <span data-check="88.78" data-unit="h" data-label="Runtime of the tracker" /> <span data-check="11.45" data-unit="%" data-label="Charge left at cutoff" /> The tracker runs for about 88.8 h, 11.5 h less than the simple estimate, and 344 mAh stays unused in the cell. Check: in the sensor node of this lesson the burst drop was 0.025 V and the loss was 4.2%; here the drop is 0.075 V, three times larger, so the stranded charge is larger too. A capacitor that supplies the burst, or a cell with lower internal resistance, gives most of those hours back. ✅
+
+</Steps>
+
+</details>
+
 ## Key Takeaways
 
 <InArticleAd />
