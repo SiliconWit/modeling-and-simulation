@@ -575,10 +575,120 @@ Make the step large enough for the response to stand clearly above the noise. A 
 
 Record for at least 5 time constants ($5\tau$), so that the response reaches its final value. A record that stops early cannot fix the final value, and then the gain and the time constant are both uncertain. For a second-order system that oscillates, record until the oscillations have faded (at least $5 / (\zeta \omega_n)$ seconds). More data improves the fit only until the model structure, and not the noise, is what limits it.
 
-## Exercises
+## Practice problems
 
-<InArticleAd />
+Each problem takes a measured step response and turns it into the parameters of a model, as in this lesson.
 
+### Problem 1: Model of a water bath heater from two points
+
+A process engineer switches the 2 kW heater of a water bath on and records the temperature, to tune the temperature controller later. The record shows a short dead time before the water starts to warm, so the model is first-order with a delay $\theta$:
+
+$$G(s) = \frac{K e^{-\theta s}}{\tau s + 1}$$
+
+**Given:**
+- Heater step from 0 to 2 kW at $t = 0$; water at 20 °C before the step, 68 °C at the end
+- The record passes 33.6 °C at $t = 4.0$ min and 50.3 °C at $t = 10.0$ min
+- Two-point method: the response reaches 28.3% of its change at $\theta + \tau/3$ and 63.2% at $\theta + \tau$
+
+**Find:** the gain $K$, the time constant $\tau$ and the dead time $\theta$.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Gain.** The temperature changes by $68 - 20 = 48$ °C for a 2 kW step:
+
+   $$K = \frac{48}{2} = 24 \text{ °C/kW}$$ ✅
+
+2. **Check that the two readings are the two levels.**
+
+   $$20 + 0.283 \times 48 = 33.6 \text{ °C}, \qquad 20 + 0.632 \times 48 = 50.3 \text{ °C}$$
+
+   So $t_{28} = 4.0$ min and $t_{63} = 10.0$ min. ✅
+
+3. **Time constant and dead time.** Subtract the two equations $t_{63} = \theta + \tau$ and $t_{28} = \theta + \tau/3$:
+
+   $$\tau = \tfrac{3}{2}\,(t_{63} - t_{28}) = 1.5 \times 6.0 = 9.0 \text{ min}, \qquad \theta = t_{63} - \tau = 1.0 \text{ min}$$ ✅
+
+4. **Answer and check.** <span data-check="24" data-unit="°C/kW" data-label="Gain" data-tol="0.1" /> <span data-check="9.0" data-unit="min" data-label="Time constant" /> <span data-check="1.0" data-unit="min" data-label="Dead time" /> The bath is $K = 24$ °C/kW, $\tau = 9$ min, $\theta = 1$ min. Check: putting these numbers back into $y(t) = 20 + 48\left(1 - e^{-(t - 1)/9}\right)$ gives 33.6 °C at 4 min and 50.3 °C at 10 min, the two readings. The dead time is small next to the time constant ($\theta/\tau = 0.11$), so this bath is easy to control with a PI controller. Two points use little of the record, so with noisy data fit the whole curve, as in the next problem. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: Fit a motor speed record with least squares
+
+A technician applies a 6 V step to a pump motor and logs the speed every 0.4 s. The readings are noisy, and the encoder noise is known from a still test to have a standard deviation of about 15 RPM.
+
+**Given:**
+- Step of $V = 6$ V at $t = 0$; model $\hat{y}(t) = K V \left(1 - e^{-t/\tau}\right)$
+- The record (time in s, speed in RPM):
+
+| $t$ | 0.0 | 0.4 | 0.8 | 1.2 | 1.6 | 2.0 | 2.4 | 2.8 | 3.2 | 3.6 | 4.0 |
+|-----|-----|-----|-----|-----|-----|-----|-----|-----|-----|-----|-----|
+| speed | 1 | 375 | 587 | 692 | 774 | 818 | 864 | 872 | 895 | 862 | 917 |
+
+**Find:** $K$ and $\tau$ by least squares with `curve_fit`, a hand estimate from the plot to compare, and whether the fit can be trusted.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Hand estimate first.** Take the final value as the mean of the last three readings, $(895 + 862 + 917)/3 = 891.3$ RPM, so $K \approx 891.3/6 = 148.6$ RPM/V. The 63.2% level is 563.3 RPM, which lies between the readings at 0.4 s and 0.8 s; a straight line between them gives $\tau \approx 0.4 + 0.4 \times \dfrac{563.3 - 375}{587 - 375} = 0.755$ s. ✅
+
+2. **Least squares fit.** `curve_fit(f, t, y, p0=[100, 1])` with $f = K \cdot 6 \cdot (1 - e^{-t/\tau})$ returns
+
+   $$K = 149.5 \text{ RPM/V}, \qquad \tau = 0.776 \text{ s}$$
+
+   with standard errors of 1.4 RPM/V and 0.029 s from the covariance matrix. ✅
+
+3. **Residuals.** The differences between the readings and the fitted curve have a standard deviation of 15.7 RPM, close to the 15 RPM of the encoder noise, and they change sign with no pattern. ✅
+
+4. **Answer and check.** <span data-check="149.5" data-unit="RPM/V" data-label="Fitted gain" /> <span data-check="0.776" data-unit="s" data-label="Fitted time constant" /> The motor is $K = 149.5$ RPM/V and $\tau = 0.78$ s. The hand estimate is within 1% on the gain and 3% on the time constant, but only the fit says how uncertain each number is. Check: the residuals have the size of the sensor noise, so the model has taken what the record holds; the record covers 4.0 s, about $5\tau$, so the final value is well fixed. Before using the model, test it on a second step it has not seen. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: A second-order model of a positioning stage
+
+A linear stage that moves a camera on an inspection line is given a 2 V step command. It overshoots and rings, so a first-order model will not do. The overshoot and the time of the first peak give the two second-order parameters.
+
+**Given:**
+- Step command 2 V; the stage settles 10 mm from its start
+- First peak 12.5 mm (25% overshoot) at $t_p = 0.12$ s
+- $M_p = e^{-\pi\zeta/\sqrt{1-\zeta^2}}$ and $t_p = \dfrac{\pi}{\omega_n\sqrt{1-\zeta^2}}$
+
+**Find:** $K$, $\zeta$ and $\omega_n$.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Gain.** $K = 10/2 = 5$ mm/V. ✅
+
+2. **Damping ratio from the overshoot.** Solve the overshoot formula for $\zeta$:
+
+   $$\zeta = \frac{-\ln M_p}{\sqrt{\pi^2 + (\ln M_p)^2}} = \frac{1.3863}{\sqrt{9.8696 + 1.9218}} = 0.4037$$ ✅
+
+3. **Natural frequency from the peak time.**
+
+   $$\omega_n = \frac{\pi}{t_p\sqrt{1 - \zeta^2}} = \frac{\pi}{0.12 \times 0.9149} = 28.62 \text{ rad/s}$$ ✅
+
+4. **Check by simulation.** The step response of $G(s) = \dfrac{5 \times 28.62^2}{s^2 + 2(0.4037)(28.62)s + 28.62^2}$ with `scipy.signal.step`, times 2 V, peaks at 12.50 mm at 0.120 s, and stays within 2% of 10 mm after 0.294 s. ✅
+
+5. **Answer and check.** <span data-check="5" data-unit="mm/V" data-label="Gain" data-tol="0.1" /> <span data-check="0.4037" data-unit="" data-label="Damping ratio" /> <span data-check="28.62" data-unit="rad/s" data-label="Natural frequency" /> The stage is $K = 5$ mm/V, $\zeta = 0.404$, $\omega_n = 28.6$ rad/s (4.55 Hz). Check: an overshoot of 25% belongs to a $\zeta$ near 0.4 in the table of this lesson, and the envelope rule $4/(\zeta\omega_n) = 0.35$ s is close to the simulated 0.29 s. If the camera must be still within 0.2 mm sooner than 0.29 s after each move, a controller must add damping, and this model lets you tune it in simulation. ✅
+
+</Steps>
+
+</details>
+
+### Open exercises
+
+These are for further study with the project code; they have no worked solution.
 
 1. **Noise sensitivity.** Increase the noise standard deviation from 0.08 to 0.5. How do the parameter estimates change? At what noise level does the second-order fit become unreliable?
 
