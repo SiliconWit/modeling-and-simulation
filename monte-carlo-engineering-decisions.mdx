@@ -383,10 +383,122 @@ A Monte Carlo result is itself uncertain: another set of random numbers gives a 
 
 A yield close to 100% needs more trials. To estimate 99.9% yield with confidence, run at least 100,000 trials, so that there are enough failures (about 100) to estimate the failure rate.
 
-## Exercises
+## Practice problems
 
-<InArticleAd />
+Each problem samples uncertain inputs, computes the output many times, and counts how often a limit is passed. Every run uses `numpy.random.default_rng(42)` and 100 000 trials, so you can repeat the numbers.
 
+### Problem 1: How many water heaters run above their rated power
+
+A maker sells a 2.0 kW immersion heater that is labelled as 2.2 kW maximum. The element resistance has a tolerance, and the mains voltage varies from site to site. Power goes with the square of the voltage, so the spread is not a simple sum, which is where Monte Carlo is needed.
+
+**Given:**
+- Nominal 2.0 kW at 230 V, so element resistance $R = 230^2/2000 = 26.45$ Ω
+- Resistance: uniform within ±5%
+- Mains voltage: Gaussian, mean 230 V, with ±10% at three standard deviations ($\sigma = 7.67$ V)
+- Power $P = V^2/R$; limit 2.2 kW
+
+**Find:** the worst-case highest power, and the fraction of heaters in service that run above 2.2 kW.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Worst case.** Highest voltage (253 V) and lowest resistance ($0.95 \times 26.45$ Ω):
+
+   $$P_\text{max} = \frac{253^2}{0.95 \times 26.45} = 2547 \text{ W}$$
+
+   So the worst case says the limit can be passed, but not how often. ✅
+
+2. **Sample the inputs.** Draw 100 000 voltages from the Gaussian and 100 000 resistances from the uniform band, and compute $P = V^2/R$ for each pair. The mean power is 2004 W and the standard deviation 146 W. ✅
+
+3. **Count the heaters above the limit.** 9.32% of the trials give $P > 2200$ W. ✅
+
+4. **How certain is this number?** The standard error is $\sqrt{p(1-p)/N} = \sqrt{0.0932 \times 0.9068/100\,000} = 0.09\%$. Runs with three other seeds give 9.06%, 9.24% and 9.17%, so "about 9%" is the honest way to report it. ✅
+
+5. **Answer and check.** <span data-check="2547" data-unit="W" data-label="Worst-case power" /> <span data-check="9.32" data-unit="%" data-label="Heaters above 2.2 kW" data-tol="0.3" /> In the worst case a heater draws 2.55 kW, and about 9% of heaters in service run above the 2.2 kW label. Check: a 10% rise in power needs only about a 5% rise in voltage, because power goes with $V^2$, so the voltage spread dominates: with the element at ±1% the same run still gives 7.3% above the limit. The maker should either rate the label at the worst case or design for a lower nominal power. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: End clearance in a gearbox bearing stack
+
+Three parts (a bearing, a spacer and a second bearing) are stacked in a housing bore. The end clearance must be at least 0.02 mm, so the shaft can grow as it warms. All dimensions are machined, so each is Gaussian.
+
+```text
+   housing bore depth H
+  |<--------------------------------->|
+  |  bearing a |  spacer b | bearing c | gap g
+  |<---------->|<--------->|<-------->|<->|
+```
+
+**Given:**
+- Bore depth $H$: mean 60.10 mm, ±0.06 mm at three standard deviations
+- Each part $a$, $b$, $c$: mean 20.00 mm, ±0.03 mm at three standard deviations
+- Gap $g = H - (a + b + c)$; nominal gap 0.10 mm; minimum 0.02 mm
+
+**Find:** the worst-case smallest gap, and the fraction of gearboxes with a gap below 0.02 mm, by RSS and by Monte Carlo.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Worst case.** Shallowest bore and longest parts: $g_\text{min} = 0.10 - 0.06 - 3 \times 0.03 = -0.05$ mm. On paper the parts may not even fit. ✅
+
+2. **RSS.** The gap is a plain sum of Gaussian inputs, so it is Gaussian too, with standard deviation
+
+   $$\sigma_g = \sqrt{0.020^2 + 3 \times 0.010^2} = 0.02646 \text{ mm}$$
+
+   The limit is $(0.02 - 0.10)/0.02646 = -3.02$ standard deviations from the mean, which gives $P(g < 0.02) = 0.125\%$. ✅
+
+3. **Monte Carlo.** 100 000 trials give a mean gap of 0.0999 mm, a standard deviation of 0.0265 mm, and 0.113% below 0.02 mm (113 trials). With so few failures the standard error is about 0.011%, so the two answers agree. ✅
+
+4. **Answer and check.** <span data-check="-0.05" data-unit="mm" data-label="Worst-case gap" data-tol="0.001" /> <span data-check="0.125" data-unit="%" data-label="Gearboxes below 0.02 mm (RSS)" /> The worst case says the stack can jam, but only about 1 gearbox in 800 has a gap under 0.02 mm. Check: here the output is a plain sum of Gaussian inputs, so the RSS formula is exact and the Monte Carlo run only confirms it, as this lesson says. The bore carries the largest share of the variance ($0.02^2$ against $3 \times 0.01^2$), so a tighter bore is the cheapest improvement. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: Will a pump replacement fit in the shutdown?
+
+A plant has a 6 h planned shutdown to replace a cooling-water pump. The job has three tasks in sequence, and the supervisor has a short, a most likely and a long time for each. The plan adds the most likely times. Monte Carlo shows how often the job really fits.
+
+**Given:**
+- Isolate and drain: triangular, 0.5 h, 1.0 h, 2.0 h (shortest, most likely, longest)
+- Remove and fit the pump: triangular, 2.0 h, 3.0 h, 5.0 h
+- Align, fill and test: triangular, 1.0 h, 1.5 h, 3.0 h
+- Shutdown window 6.0 h
+
+**Find:** the plan from the most likely times, the chance the job finishes within 6 h, and the window that the job meets 9 times in 10.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **The plan.** $1.0 + 3.0 + 1.5 = 5.5$ h, which looks safe inside 6 h. ✅
+
+2. **Mean time.** The mean of a triangular distribution is (shortest + most likely + longest)/3, so the mean job takes
+
+   $$\frac{3.5}{3} + \frac{10}{3} + \frac{5.5}{3} = 6.33 \text{ h}$$
+
+   Each task has a longer tail on the slow side, so the mean is above the most likely value. The Monte Carlo mean is also 6.33 h. ✅
+
+3. **Chance of finishing in 6 h.** Of the 100 000 trials, 36.2% finish within 6.0 h. Only 16.0% finish within the planned 5.5 h. ✅
+
+4. **Window met 9 times in 10.** The 90th percentile of the trials is 7.43 h. ✅
+
+5. **Answer and check.** <span data-check="36.2" data-unit="%" data-label="Chance to finish within 6 h" data-tol="0.5" /> <span data-check="7.43" data-unit="h" data-label="90th percentile of job time" /> The 5.5 h plan fits the 6 h window only about one time in three, and a window of about 7.5 h is met 9 times in 10. Check: the mean, 6.33 h, is already above 6 h, so a chance below 50% is what we expect. The supervisor should book 7.5 h, or shorten the longest task, the pump swap, by having the new pump on site and pre-assembled. ✅
+
+</Steps>
+
+</details>
+
+### Open exercises
+
+These are for further study with the project code; they have no worked solution.
 
 1. **Temperature drift.** Add a temperature coefficient to the resistors: each resistor drifts by $\pm 100\,\text{ppm}/^\circ\text{C}$. Run the Monte Carlo with temperature uniformly distributed from $0\,^\circ\text{C}$ to $70\,^\circ\text{C}$. How does yield change?
 
