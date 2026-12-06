@@ -529,6 +529,145 @@ For a filter, $\zeta \approx 0.707$ is a common target (the Butterworth response
   </Card>
 </CardGrid>
 
+## Practice problems
+
+Each problem turns a circuit into its state equations, as in this lesson, and reads an engineering number from the step response or the frequency response.
+
+### Problem 1: An RC filter in front of a temperature ADC
+
+A temperature sensor in a factory sends a slow signal to an analog-to-digital converter (ADC), but the long cable picks up hum at 50 Hz from nearby motors. An RC low-pass filter at the ADC input should pass the slow signal and reduce the hum.
+
+```text
+            R = 10 kΩ
+  sensor ---/\/\/---+--- to ADC
+                    |
+                    C
+                    |
+  GND --------------+
+```
+
+**Given:**
+- $R = 10$ kΩ, target cutoff about 10 Hz
+- Capacitors are sold in standard values; the nearest one is 1.5 µF
+- Hum at 50 Hz; the fastest real temperature change is about 1 Hz
+
+**Find:** the capacitor for 10 Hz, the real cutoff with 1.5 µF, how much of the 50 Hz hum passes, and how long the output takes to settle within 1% after a step.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Capacitor for a 10 Hz cutoff.** From $f_c = 1/(2\pi RC)$:
+
+   $$C = \frac{1}{2\pi R f_c} = \frac{1}{2\pi \times 10^4 \times 10} = 1.59 \text{ µF}$$ ✅
+
+2. **Real cutoff with the standard part.**
+
+   $$\tau = RC = 10^4 \times 1.5 \times 10^{-6} = 15 \text{ ms}, \qquad f_c = \frac{1}{2\pi \times 0.015} = 10.6 \text{ Hz}$$ ✅
+
+3. **Hum that passes.** At 50 Hz, $\omega\tau = 2\pi \times 50 \times 0.015 = 4.712$:
+
+   $$|H| = \frac{1}{\sqrt{1 + 4.712^2}} = 0.2076 \quad (-13.7 \text{ dB})$$
+
+   At 1 Hz the same formula gives $|H| = 0.9956$, so the real signal passes almost unchanged. ✅
+
+4. **Settling after a step.** The output reaches 99% when $e^{-t/\tau} = 0.01$:
+
+   $$t_{1\%} = -\tau \ln 0.01 = 4.605 \times 15 = 69.1 \text{ ms}$$
+
+   `solve_ivp` with an event at $V_C = 0.99$ V for a 1 V step stops at the same 69.1 ms. ✅
+
+5. **Answer and check.** <span data-check="10.6" data-unit="Hz" data-label="Cutoff with 1.5 µF" /> <span data-check="0.2076" data-unit="" data-label="Fraction of 50 Hz hum that passes" /> <span data-check="69.1" data-unit="ms" data-label="Settling time to 1%" /> With 1.5 µF the cutoff is 10.6 Hz, about 21% of the hum still passes, and a step settles in 69 ms. Check: 50 Hz is about five times the cutoff, and a first-order filter falls roughly in proportion to frequency above the cutoff, so a factor near 1/5 is what we expect. If 21% hum is still too much, a second RC stage or digital averaging over whole 20 ms mains periods removes far more. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: How long a relay coil takes to pull in
+
+A 24 V relay switches a pump motor. Its coil is an inductor with resistance, so the current rises slowly, and the contacts close only when the current reaches the pull-in value. The control engineer needs this delay for the timing of the interlock.
+
+**Given:**
+- Supply $V = 24$ V, coil resistance $R = 480$ Ω, coil inductance $L = 1.2$ H
+- Pull-in current $I_p = 35$ mA
+- Rule: $L\,\dfrac{di}{dt} = V - R\,i$
+
+**Find:** the time from switch-on until the relay pulls in, and the same time when the supply sags to 19.2 V (80%).
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Final current and time constant.** This is the RC rule with the inductor as the store:
+
+   $$I_\infty = \frac{V}{R} = \frac{24}{480} = 50 \text{ mA}, \qquad \tau = \frac{L}{R} = \frac{1.2}{480} = 2.5 \text{ ms}$$ ✅
+
+2. **Time to reach the pull-in current.** The current is $i(t) = I_\infty\left(1 - e^{-t/\tau}\right)$. Set $i = 35$ mA:
+
+   $$t = -\tau \ln\left(1 - \frac{I_p}{I_\infty}\right) = -2.5 \ln(1 - 0.70) = 3.01 \text{ ms}$$
+
+   `solve_ivp` with an event at $i - 0.035 = 0$ gives 3.010 ms. ✅
+
+3. **Low supply.** At 19.2 V the final current is only 40 mA, so the coil needs 87.5% of its rise:
+
+   $$t = -2.5 \ln\left(1 - \frac{35}{40}\right) = 5.20 \text{ ms}$$ ✅
+
+4. **Answer and check.** <span data-check="3.01" data-unit="ms" data-label="Pull-in time at 24 V" /> <span data-check="5.20" data-unit="ms" data-label="Pull-in time at 19.2 V" /> The relay pulls in about 3.0 ms after switch-on, and about 5.2 ms when the supply is 20% low. Check: both times are one to two time constants, as expected for 70% and 87.5% of the rise. The delay grows quickly as the final current comes near the pull-in current, and below 16.8 V ($35 \text{ mA} \times 480$ Ω) the relay never pulls in, so set the interlock timing from the lowest supply, not the nominal one. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: Voltage overshoot of an LC input filter at power-up
+
+A motor drive has an LC filter at its 12 V input to keep switching noise off the supply line. When the 12 V supply is connected, the filter rings, and the peak voltage on the capacitor must stay below its 16 V rating.
+
+```text
+         R = 0.1 Ω     L = 22 µH
+  12 V ---/\/\/---------===------+--- to drive
+                                 |
+                                 C = 100 µF (16 V rating)
+                                 |
+  GND ---------------------------+
+```
+
+**Given:**
+- $L = 22$ µH, $C = 100$ µF, total series resistance (wiring, inductor, capacitor) $R = 0.1$ Ω
+- Step from 0 V to 12 V at the input, no load current at the moment of connection
+
+**Find:** the damping ratio, the peak capacitor voltage, and the series resistance that would give $\zeta = 0.7$.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Natural frequency and damping ratio.**
+
+   $$\omega_n = \frac{1}{\sqrt{LC}} = \frac{1}{\sqrt{22 \times 10^{-6} \times 100 \times 10^{-6}}} = 21\,320 \text{ rad/s} \;(3393 \text{ Hz})$$
+
+   $$\zeta = \frac{R}{2}\sqrt{\frac{C}{L}} = 0.05 \times \sqrt{\frac{100}{22}} = 0.1066$$ ✅
+
+2. **Overshoot from the second-order formula.**
+
+   $$M_p = e^{-\pi\zeta/\sqrt{1-\zeta^2}} = e^{-0.3368} = 0.714, \qquad V_\text{peak} = 12 \times 1.714 = 20.57 \text{ V}$$ ✅
+
+3. **Check with the state equations.** Simulate $\dot{I}_L = (12 - R I_L - V_C)/L$ and $\dot{V}_C = I_L/C$ with `solve_ivp` and a short `max_step` (0.1 µs, against a ringing period of about 300 µs). The largest $V_C$ is 20.57 V at 148 µs, which is half a period of the damped ringing at 3374 Hz. ✅
+
+4. **Resistance for $\zeta = 0.7$.** Rearrange the damping formula:
+
+   $$R = 2\zeta\sqrt{\frac{L}{C}} = 1.4 \times \sqrt{\frac{22 \times 10^{-6}}{100 \times 10^{-6}}} = 0.657 \text{ Ω}$$
+
+   With $\zeta = 0.7$ the overshoot is 4.6% and the peak is 12.55 V. ✅
+
+5. **Answer and check.** <span data-check="0.1066" data-unit="" data-label="Damping ratio" /> <span data-check="20.57" data-unit="V" data-label="Peak capacitor voltage" /> <span data-check="0.657" data-unit="Ω" data-label="Series resistance for ζ = 0.7" /> The filter is lightly damped ($\zeta = 0.107$), and at power-up the capacitor sees 20.6 V, well above its 16 V rating. A series resistance of 0.66 Ω would fix the ringing, but at a 3 A drive current it would waste $3^2 \times 0.657 = 5.9$ W. Designers damp the filter instead with a resistor in series with an extra capacitor across $C$, or they limit the inrush current. Check: an undamped LC filter would swing to twice the step (24 V), and a light $\zeta$ of 0.1 brings that down only a little, to 20.6 V. ✅
+
+</Steps>
+
+</details>
+
 ## Key Takeaways
 
 <InArticleAd />
