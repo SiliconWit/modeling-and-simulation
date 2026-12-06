@@ -578,6 +578,103 @@ A thermal model predicts a junction or board temperature, and only a measurement
   </Card>
 </CardGrid>
 
+## Practice problems
+
+Each problem uses the thermal network of this lesson: resistances in series for the final temperature, and the energy balance of each node for the warm-up.
+
+### Problem 1: Heatsink for a motor-drive MOSFET in a hot cabinet
+
+A MOSFET in a conveyor motor drive turns 8 W into heat. The drive sits in a cabinet where the air reaches 50 °C in summer, and the design must follow the industrial derating rule of this lesson.
+
+**Given:**
+- Power $P = 8$ W, absolute maximum junction temperature 175 °C
+- Industrial derating: target $T_j \le T_{\max} - 25$ °C
+- $R_{\theta,JC} = 0.8$ °C/W, thermal pad $R_{\theta,CS} = 0.4$ °C/W
+- Worst-case air in the cabinet $T_a = 50$ °C
+
+**Find:** the largest heatsink resistance $R_{\theta,SA}$ that meets the target, and the junction temperature with a 9.0 °C/W heatsink from a catalogue.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Target junction temperature.** $T_\text{target} = 175 - 25 = 150$ °C. ✅
+
+2. **Largest allowed heatsink resistance.** Turn the series formula around:
+
+   $$R_{\theta,SA} \le \frac{T_\text{target} - T_a}{P} - R_{\theta,JC} - R_{\theta,CS} = \frac{150 - 50}{8} - 0.8 - 0.4 = 11.3 \text{ °C/W}$$ ✅
+
+3. **Junction temperature with the 9.0 °C/W heatsink.**
+
+   $$T_j = 50 + 8 \times (0.8 + 0.4 + 9.0) = 50 + 81.6 = 131.6 \text{ °C}$$ ✅
+
+4. **Answer and check.** <span data-check="11.3" data-unit="°C/W" data-label="Largest heatsink resistance" /> <span data-check="131.6" data-unit="°C" data-label="Junction temperature with 9 °C/W" /> Any heatsink of 11.3 °C/W or less meets the target, and the 9.0 °C/W part runs the junction at 131.6 °C in the hot cabinet, 18 °C under the derated target. Check: the heatsink carries 72 °C of the 81.6 °C rise, so it is the part to improve if the power grows; at 25 °C air the same design runs at 106.6 °C. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: Warm-up time of an LED floodlight
+
+An outdoor LED floodlight turns 30 W into heat on an aluminium heatsink. The light output of an LED falls as it warms, so the maker wants to know how long the light takes to reach a steady temperature before the light is measured.
+
+**Given:**
+- $P = 30$ W, air $T_a = 35$ °C
+- $R_{\theta,JC} = 0.5$ °C/W, $R_{\theta,CS} = 0.3$ °C/W, $R_{\theta,SA} = 1.5$ °C/W
+- $C_j = 2$ J/°C, $C_c = 10$ J/°C, $C_s = 400$ J/°C
+
+**Find:** the steady junction temperature and the time for the junction to reach 90% of its rise.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Steady junction temperature.**
+
+   $$T_j = 35 + 30 \times (0.5 + 0.3 + 1.5) = 35 + 69 = 104 \text{ °C}$$
+
+   The 90% point is $35 + 0.9 \times 69 = 97.1$ °C. ✅
+
+2. **Simulate the three nodes.** Write the junction, case and heatsink energy balances of this lesson, start all three at 35 °C, and stop `solve_ivp` with an event at $T_j = 97.1$ °C. The run stops at 1168 s. ✅
+
+3. **Compare with one lump.** If the whole light were one mass of $412$ J/°C behind $1.5$ °C/W, the time constant would be $\tau = 618$ s and the 90% time $\tau \ln 10 = 1423$ s. ✅
+
+4. **Answer and check.** <span data-check="104" data-unit="°C" data-label="Steady junction temperature" data-tol="0.1" /> <span data-check="1168" data-unit="s" data-label="Time to 90% of the rise" /> The junction settles at 104 °C and reaches 90% of its rise after about 1170 s, nearly 20 minutes, so light measurements should wait at least that long. Check: the single lump is too slow by about 20%, because 24 °C of the 69 °C rise sits across the small junction and case resistances and appears within a minute (the simulated junction is already at 62.6 °C after 60 s). Only the heatsink part of the rise follows the slow time constant. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: Peak temperature of a braking resistor
+
+When a conveyor stops, its drive dumps the energy of the moving load into a braking resistor: 200 W for 2 s, once a minute. A resistor rated for 200 W continuous would be large and expensive. The thermal mass of a small resistor may be enough.
+
+**Given:**
+- Pulse: $P = 200$ W for 2 s, then 0 W for 58 s, repeated
+- Resistor body as one node: $C = 150$ J/°C, $R_\theta = 1.2$ °C/W to the air
+- Air in the cabinet $T_a = 40$ °C
+
+**Find:** the peak temperature of the resistor once the cycle has settled, and compare it with the temperature for 200 W continuous.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Two limits by hand.** The average power is $200 \times 2/60 = 6.67$ W, which gives $40 + 6.67 \times 1.2 = 48.0$ °C. At 200 W continuous the resistor would reach $40 + 200 \times 1.2 = 280$ °C. The peak lies between these two. ✅
+
+2. **Time constant.** $\tau = R_\theta C = 1.2 \times 150 = 180$ s, which is 90 times the 2 s pulse. ✅
+
+3. **Simulate the cycles.** Step $C\,\dot{T} = P(t) - (T - T_a)/R_\theta$ through 40 cycles with `solve_ivp`, 2 s with power and 58 s without. The cycle settles between 46.78 °C and a peak of 49.36 °C. The exact periodic solution of the same equation gives the same two numbers. ✅
+
+4. **Answer and check.** <span data-check="49.36" data-unit="°C" data-label="Peak resistor temperature" /> <span data-check="280" data-unit="°C" data-label="Temperature at 200 W continuous" data-tol="0.1" /> The resistor peaks at about 49.4 °C, only 1.4 °C above the average, and far below the 280 °C of continuous duty. Check: one pulse puts in $200 \times 2 = 400$ J, which warms 150 J/°C by $400/150 = 2.7$ °C, and the swing of 2.6 °C matches. A resistor sized for the average power with enough thermal mass is the right choice, as long as the drive cannot brake many times in a row. ✅
+
+</Steps>
+
+</details>
+
 ## Key Takeaways
 
 <InArticleAd />
