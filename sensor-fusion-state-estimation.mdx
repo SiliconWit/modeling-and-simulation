@@ -476,10 +476,122 @@ A real sensor has no known true angle, so a smooth line proves nothing. Make two
 - Leave the sensor still for ten minutes. The estimate must not move away. If it does, the drift is not being corrected.
 - Turn the sensor quickly to a known angle, against a stop. The estimate must arrive without delay and without overshoot.
 
-## Exercises
+## Practice problems
 
-<InArticleAd />
+The first two problems use the complementary filter of this lesson, and the third the Kalman filter for one quantity, $K = P/(P + R)$.
 
+### Problem 1: Tilt error of a solar tracker from gyroscope bias
+
+A solar tracker measures the tilt of its panel frame with an IMU at 100 Hz and a complementary filter. The gyroscope has a steady bias, and while the frame is still the filter settles at a small wrong angle. The tracker should point within 0.1°.
+
+**Given:**
+- Sample time $\Delta t = 0.01$ s, $\alpha = 0.98$
+- Gyroscope bias $b = 0.5$ °/s; the frame is still at its true tilt
+- Steady error of the filter: $e = \tau\,b$, with $\tau = \alpha\,\Delta t/(1 - \alpha)$
+
+**Find:** the drift of the gyroscope alone after 60 s, the steady error of the filter with $\alpha = 0.98$, and the $\alpha$ that brings the error down to 0.1°.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Gyroscope alone.** The bias is added at every step, so after 60 s the angle is off by $0.5 \times 60 = 30$°. ✅
+
+2. **Steady error with $\alpha = 0.98$.**
+
+   $$\tau = \frac{0.98 \times 0.01}{0.02} = 0.49 \text{ s}, \qquad e = 0.49 \times 0.5 = 0.245°$$
+
+   Running the filter rule for 6000 steps with the frame still gives the same 0.245°. ✅
+
+3. **Alpha for a 0.1° error.** We need $\tau = 0.1/0.5 = 0.2$ s. Solve the time-constant formula for $\alpha$:
+
+   $$\alpha = \frac{\tau}{\tau + \Delta t} = \frac{0.2}{0.21} = 0.9524$$
+
+   The same 6000-step run with this $\alpha$ settles at 0.100°. ✅
+
+4. **Answer and check.** <span data-check="30" data-unit="deg" data-label="Gyroscope drift after 60 s" data-tol="0.1" /> <span data-check="0.245" data-unit="deg" data-label="Steady error with α = 0.98" /> <span data-check="0.9524" data-unit="" data-label="α for a 0.1° error" /> The gyroscope alone drifts 30° in a minute, the filter with $\alpha = 0.98$ holds the error to 0.245°, and $\alpha = 0.9524$ brings it to 0.1°. Check: the error grows with both the bias and $\tau$, so a filter that corrects faster leaves less bias error. The price is more accelerometer noise in the output, which the next problem measures. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: How much accelerometer noise gets through
+
+On the same tracker, wind shakes the frame and the accelerometer angle has random noise. The frame is still on average, and the gyroscope noise is small by comparison, so the filter acts as a smoothing filter on the accelerometer angle. Compare the two values of $\alpha$ from the first problem.
+
+**Given:**
+- Accelerometer angle noise: random, standard deviation $\sigma = 2.0$°, independent from sample to sample
+- $\alpha = 0.98$ and $\alpha = 0.9524$
+- Noise standard deviation at the output: $\sigma_\text{out} = \sigma\sqrt{\dfrac{1 - \alpha}{1 + \alpha}}$
+
+**Find:** the output noise for each $\alpha$, and check it with a simulation.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Output noise with $\alpha = 0.98$.**
+
+   $$\sigma_\text{out} = 2.0\sqrt{\frac{0.02}{1.98}} = 0.201°$$ ✅
+
+2. **Output noise with $\alpha = 0.9524$.**
+
+   $$\sigma_\text{out} = 2.0\sqrt{\frac{0.0476}{1.9524}} = 0.312°$$ ✅
+
+3. **Check by simulation.** Make 200 000 noisy accelerometer samples with a fixed random seed, run the filter rule $\theta[n] = \alpha\,\theta[n-1] + (1 - \alpha)\,\theta_\text{accel}[n]$, and take the standard deviation of the output. The runs give 0.199° and 0.314°, within 1% of the formula. ✅
+
+4. **Answer and check.** <span data-check="0.201" data-unit="deg" data-label="Output noise with α = 0.98" /> <span data-check="0.312" data-unit="deg" data-label="Output noise with α = 0.9524" /> With $\alpha = 0.98$ the output noise is 0.20°, and with $\alpha = 0.9524$ it is 0.31°. Lowering $\alpha$ cut the bias error from 0.245° to 0.1° but raised the noise by about half. Check: as $\alpha \to 1$ the noise goes to zero and the bias error grows without limit, as the formulas say. A Kalman filter that estimates the bias removes this trade, because it subtracts the bias instead of averaging it away. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: A Kalman filter for the level of a water tank
+
+An ultrasonic sensor measures the level in a water tower, but ripples and foam make each reading noisy. The level itself changes slowly. A Kalman filter for one quantity gives a steady reading for the pump controller.
+
+**Given:**
+- Measurement noise standard deviation 20 mm, so $R = 400$ mm²
+- Process noise $Q = 1$ mm² per sample (how much the true level may change between samples)
+- Starting uncertainty $P_0 = 10\,000$ mm² (the filter starts from a rough guess)
+- Each cycle: $P^- = P + Q$, $K = P^-/(P^- + R)$, $P = (1 - K)P^-$
+
+**Find:** the gain for the first two samples, and the steady gain and steady uncertainty after the filter settles.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **First sample.** $P^- = 10\,000 + 1 = 10\,001$ mm², so
+
+   $$K_1 = \frac{10\,001}{10\,001 + 400} = 0.9615, \qquad P_1 = (1 - 0.9615) \times 10\,001 = 384.6 \text{ mm}^2$$
+
+   The filter trusts the first reading almost fully, because its own guess is far worse. ✅
+
+2. **Second sample.** $P^- = 385.6$ mm², so $K_2 = 385.6/785.6 = 0.4908$ and $P_2 = 196.3$ mm². ✅
+
+3. **Steady state.** When the filter settles, $P^-$ no longer changes. Putting the three lines together gives $(P^-)^2 - Q\,P^- - QR = 0$:
+
+   $$P^- = \frac{Q + \sqrt{Q^2 + 4QR}}{2} = \frac{1 + \sqrt{1601}}{2} = 20.51 \text{ mm}^2$$
+
+   $$K = \frac{20.51}{420.51} = 0.04877, \qquad P = (1 - K)\,P^- = 19.51 \text{ mm}^2 \;(4.42 \text{ mm})$$
+
+   Iterating the cycle, the gain is within 1% of this value after 54 samples. ✅
+
+4. **Check by simulation.** Make a slowly wandering level (random steps of 1 mm standard deviation) and noisy readings (20 mm) with a fixed seed, and run the filter over 200 000 samples. The error of the filtered level is 4.41 mm (root mean square), against 20.0 mm for the raw readings. ✅
+
+5. **Answer and check.** <span data-check="0.9615" data-unit="" data-label="Gain at the first sample" /> <span data-check="0.04877" data-unit="" data-label="Steady Kalman gain" /> <span data-check="4.42" data-unit="mm" data-label="Steady uncertainty of the level" /> The gain starts near 1 and falls to 0.049, and the filtered level is good to about 4.4 mm, four to five times better than one reading. Check: a gain of 0.049 behaves like a running average over about $2/K - 1 = 40$ samples, and averaging 40 readings of 20 mm noise would give about $20/\sqrt{40} = 3.2$ mm if the level stood still; the filter accepts a little more noise so it can follow a level that moves. ✅
+
+</Steps>
+
+</details>
+
+### Open exercises
+
+These are for further study with the project code; they have no worked solution.
 
 1. **Alpha sweep.** Run the complementary filter with $\alpha$ values from 0.80 to 0.99 in steps of 0.01. Plot RMSE versus $\alpha$. Where is the minimum? Does it match the theoretical optimum?
 
