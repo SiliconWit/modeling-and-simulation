@@ -538,6 +538,132 @@ The same trade appears when a PID controller is tuned: allowing a small overshoo
   </Card>
 </CardGrid>
 
+## Practice problems
+
+Each problem uses the spring-mass-damper model of this lesson: two states, the natural frequency, and the damping ratio.
+
+### Problem 1: Damping for a checkweigher on a packing line
+
+A checkweigher weighs each package as it crosses a platform on a load cell. The platform bounces when a package lands, and the weight can be read only after the bounce has died to within 2%. A faster settling time means more packages per minute.
+
+```text
+        +-----------------+
+        | platform + pack |  m = 5 kg
+        +---+---------+---+
+            |         |
+     load   /       +-+-+
+     cell k \       |   |  damper c
+            /       +-+-+
+            |         |
+   //////////////////////////  frame
+```
+
+**Given:**
+- Moving mass (platform and package) $m = 5$ kg
+- Stiffness of the load cell $k = 50\,000$ N/m
+- Target damping ratio $\zeta = 0.7$; settled means within 2% of the final reading
+
+**Find:** the natural frequency, the damping coefficient for $\zeta = 0.7$, and the 2% settling time.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Natural frequency.**
+
+   $$\omega_n = \sqrt{\frac{k}{m}} = \sqrt{\frac{50\,000}{5}} = 100 \text{ rad/s} \;(15.9 \text{ Hz})$$ ✅
+
+2. **Damping coefficient.** From $\zeta = c/(2\sqrt{km})$:
+
+   $$c = 2\zeta\sqrt{km} = 1.4 \times \sqrt{50\,000 \times 5} = 700 \text{ N·s/m}$$ ✅
+
+3. **Simulate the bounce.** Start the model with the platform 1 unit from its final position and zero velocity, step it with `solve_ivp` (`max_step` of 0.01 ms), and find the last time $|x|$ is outside 2%. The run gives 59.8 ms. ✅
+
+4. **Compare with the rule of thumb.** The envelope rule $t_s \approx 4/(\zeta\omega_n)$ gives $4/(0.7 \times 100) = 57.1$ ms, within 5% of the simulation. ✅
+
+5. **Answer and check.** <span data-check="15.9" data-unit="Hz" data-label="Natural frequency" /> <span data-check="700" data-unit="N·s/m" data-label="Damping coefficient" data-tol="0.1" /> <span data-check="59.8" data-unit="ms" data-label="2% settling time" /> The platform needs a damper of 700 N·s/m and settles in about 60 ms. Check: the overshoot at $\zeta = 0.7$ is 4.6%, more than the 2% band, so the body leaves the band once and the settling time is set by the decay, not by the first crossing. If the line needs a shorter time, a stiffer load cell helps more than a different damper: the settling time falls as $1/\omega_n$. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: Find the damping of a machine guard from a tap test
+
+A maintenance engineer taps a sheet-metal guard on a machine and records how it rings with an accelerometer. From two peaks of the record, the engineer wants the damping ratio, the stiffness and the damping coefficient, so that a model of the guard can be built.
+
+**Given:**
+- Effective mass of the guard $m = 80$ kg
+- First peak 12 mm; the next peak, one cycle later, 5 mm
+- Time between the two peaks $T_d = 0.40$ s
+
+**Find:** the damping ratio $\zeta$, the stiffness $k$ and the damping coefficient $c$.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Logarithmic decrement.** In an underdamped system each peak is a fixed fraction of the one before:
+
+   $$\delta = \ln\frac{x_1}{x_2} = \ln\frac{12}{5} = 0.8755$$ ✅
+
+2. **Damping ratio.**
+
+   $$\zeta = \frac{\delta}{\sqrt{4\pi^2 + \delta^2}} = \frac{0.8755}{\sqrt{39.48 + 0.766}} = 0.1380$$ ✅
+
+3. **Natural frequency.** The peaks are one damped period apart, so $\omega_d = 2\pi/0.40 = 15.71$ rad/s and
+
+   $$\omega_n = \frac{\omega_d}{\sqrt{1 - \zeta^2}} = \frac{15.71}{\sqrt{1 - 0.01904}} = 15.86 \text{ rad/s}$$ ✅
+
+4. **Stiffness and damping coefficient.**
+
+   $$k = m\omega_n^2 = 80 \times 15.86^2 = 20\,120 \text{ N/m}, \qquad c = 2\zeta\sqrt{km} = 350.2 \text{ N·s/m}$$ ✅
+
+5. **Answer and check.** <span data-check="0.1380" data-unit="" data-label="Damping ratio" /> <span data-check="20120" data-unit="N/m" data-label="Stiffness" /> <span data-check="350.2" data-unit="N·s/m" data-label="Damping coefficient" /> The guard has $\zeta = 0.138$, $k = 20.1$ kN/m and $c = 350$ N·s/m. Check: simulating these values from 12 mm gives a peak of 5.00 mm at 0.40 s and 2.08 mm at 0.80 s, the same ratio of 2.4 per cycle. A damping ratio near 0.14 is typical for a bolted sheet-metal part; if the guard rattles at a running speed near 2.5 Hz, add damping material or stiffen it. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: Rubber mounts for a pump
+
+A 120 kg pump runs at 1450 rpm, and a small out-of-balance in its rotor shakes it once per revolution. The pump stands on four rubber mounts. The question is how much of the shaking force reaches the floor of the building.
+
+**Given:**
+- Mass $m = 120$ kg on four mounts, each $60$ kN/m, damping ratio of the rubber $\zeta = 0.08$
+- Running speed 1450 rpm
+- Force reaching the floor as a fraction of the shaking force (transmissibility):
+
+  $$TR = \sqrt{\frac{1 + (2\zeta r)^2}{(1 - r^2)^2 + (2\zeta r)^2}}, \qquad r = \frac{\omega}{\omega_n}$$
+
+**Find:** the natural frequency on the mounts, the frequency ratio $r$, and the fraction of the shaking force that reaches the floor.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Total stiffness and natural frequency.** The four mounts carry the pump side by side, so their stiffnesses add:
+
+   $$k = 4 \times 60\,000 = 240\,000 \text{ N/m}, \qquad \omega_n = \sqrt{\frac{240\,000}{120}} = 44.72 \text{ rad/s} \;(7.12 \text{ Hz})$$ ✅
+
+2. **Forcing frequency and ratio.**
+
+   $$\omega = \frac{1450 \times 2\pi}{60} = 151.8 \text{ rad/s}, \qquad r = \frac{151.8}{44.72} = 3.395$$ ✅
+
+3. **Transmissibility.** With $2\zeta r = 0.5433$ and $1 - r^2 = -10.53$:
+
+   $$TR = \sqrt{\frac{1 + 0.2951}{110.9 + 0.2951}} = 0.1079$$ ✅
+
+4. **Check by simulation.** Add a force $\sin(\omega t)$ to the model of this lesson, run it until the start-up motion has died, and take the force in the mounts, $kx + c\dot{x}$. Its amplitude settles at 0.1080 of the applied force, the same as the formula. ✅
+
+5. **Answer and check.** <span data-check="7.12" data-unit="Hz" data-label="Natural frequency on the mounts" /> <span data-check="3.395" data-unit="" data-label="Frequency ratio" /> <span data-check="0.1079" data-unit="" data-label="Transmissibility" /> The mounts let about 11% of the shaking force through to the floor. Check: mounts isolate only when $r > \sqrt{2}$; with mounts ten times stiffer, $r$ falls to 1.07 and the floor would get 4.4 times the shaking force. During start-up the pump passes through 7.1 Hz, where the force is multiplied by about 6.3, so a soft start that passes this speed quickly protects the pipes. ✅
+
+</Steps>
+
+</details>
+
 ## Key Takeaways
 
 <InArticleAd />
