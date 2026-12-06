@@ -436,10 +436,116 @@ The first real signal these filters meet is often vibration. Simulate the anti-a
 | Audio preprocessing | 20 to 4000 Hz | 4 to 6 | Bandpass for voice |
 | Vibration monitoring | Application specific | 4 to 8 | Often bandpass around resonance |
 
-## Exercises
+## Practice problems
 
-<InArticleAd />
+Each problem designs or checks a filter with the tools of this lesson: the moving average, the Butterworth low-pass, and the rule of filtering before decimation.
 
+### Problem 1: A moving average for a pump pressure reading
+
+A pressure transmitter on a pump line is read 500 times a second. The reading has random noise and hum at 50 Hz from the motor drive. The display should be steady to about 0.2 kPa, and the reading should not lag the real pressure by much more than 40 ms.
+
+**Given:**
+- Sample rate $f_s = 500$ Hz
+- Random noise standard deviation 0.8 kPa, independent from sample to sample
+- Hum at 50 Hz
+- Moving average: noise falls by $\sqrt{M}$, it removes frequencies that are multiples of $f_s/M$, and it shows 90% of a step after $0.9M$ samples
+
+**Find:** the window length $M$ that brings the noise to 0.2 kPa or less and also removes the 50 Hz hum, and the delay to 90% of a step.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Window for the noise alone.**
+
+   $$\frac{0.8}{\sqrt{M}} \le 0.2 \quad\Rightarrow\quad M \ge 16$$
+
+   With $M = 16$, the removed frequencies are multiples of $500/16 = 31.25$ Hz, so 50 Hz is not one of them, and `freqz` shows 19% of the hum still passes. ✅
+
+2. **Window that also removes the hum.** We need $50$ to be a multiple of $500/M$, so $M = 10, 20, 30, \dots$ The first one with $M \ge 16$ is $M = 20$, with nulls at 25, 50, 75 Hz. ✅
+
+3. **Noise and delay with $M = 20$.**
+
+   $$\sigma_\text{out} = \frac{0.8}{\sqrt{20}} = 0.179 \text{ kPa}, \qquad t_{90} = \frac{0.9 \times 20}{500} = 0.036 \text{ s} = 36 \text{ ms}$$ ✅
+
+4. **Check by simulation.** A run of 100 000 noise samples with a fixed seed gives 0.178 kPa at the output. A pure 50 Hz sine through the same window comes out at about $10^{-14}$ of its size, which is zero to rounding. ✅
+
+5. **Answer and check.** <span data-check="20" data-unit="samples" data-label="Window length" data-tol="0.1" /> <span data-check="0.179" data-unit="kPa" data-label="Output noise" /> <span data-check="36" data-unit="ms" data-label="Delay to 90% of a step" data-tol="0.1" /> A 20-sample window gives 0.18 kPa of noise, removes the 50 Hz hum fully, and shows a pressure step to 90% after 36 ms, inside the 40 ms limit. Check: the window covers 40 ms, exactly two periods of the hum, which is why the hum averages to zero. On a 60 Hz supply the same idea gives a window of 25 samples, three periods of 60 Hz in 50 ms. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: Butterworth order for a load cell on a vibrating machine
+
+A load cell weighs material in a hopper on a vibrating feeder. The feeder shakes at 50 Hz, and the weight signal changes no faster than about 5 Hz. The vibration must be reduced at least 100 times (40 dB) without losing the weight signal.
+
+**Given:**
+- Sample rate 1000 Hz, Butterworth low-pass with cutoff $f_c = 5$ Hz
+- Vibration at $f = 50$ Hz, required reduction at least 40 dB
+- Butterworth gain: $|H(f)| = \dfrac{1}{\sqrt{1 + (f/f_c)^{2N}}}$
+
+**Find:** the lowest order $N$ that meets the requirement, and the delay of that filter.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Frequency ratio.** $f/f_c = 50/5 = 10$, one decade above the cutoff. ✅
+
+2. **Try each order.**
+
+   $$N = 1: \; |H| = \frac{1}{\sqrt{1 + 10^2}} = 0.0995 \;(-20.0 \text{ dB}), \qquad N = 2: \; |H| = \frac{1}{\sqrt{1 + 10^4}} = 0.0100 \;(-40.0 \text{ dB})$$
+
+   Order 2 is the first that reaches 40 dB, as the rule of 20 dB per decade per order says. ✅
+
+3. **Check the digital filter.** `signal.butter(2, 5, fs=1000)` and `signal.freqz` give $-3.01$ dB at 5 Hz and $-40.1$ dB at 50 Hz, slightly better than the formula. ✅
+
+4. **Delay.** `signal.group_delay` gives 45 ms for slow signals. Passing a step through `lfilter` shows 90% after 84 ms, with a 4.3% overshoot. ✅
+
+5. **Answer and check.** <span data-check="2" data-unit="" data-label="Lowest filter order" data-tol="0.1" /> <span data-check="-40.1" data-unit="dB" data-label="Gain at 50 Hz" /> <span data-check="84" data-unit="ms" data-label="Time to 90% of a step" /> A 2nd-order Butterworth at 5 Hz reduces the 50 Hz vibration by 40 dB, and the weight reading follows a sudden change in about 84 ms. Check: the margin is thin, because the analog formula gives exactly 40.0 dB; if the feeder can run slower, say 40 Hz, order 2 gives only about 36 dB, so a designer would choose order 3 or a slightly lower cutoff. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: A false 30 Hz signal from a fan
+
+A temperature and airflow logger samples at 1000 Hz, then keeps every 10th sample to store 100 Hz data. A cooling fan nearby makes a strong 230 Hz signal on the sensor line. An engineer looking at the stored data sees a 30 Hz wave that no machine in the room makes.
+
+**Given:**
+- Raw sample rate 1000 Hz, stored rate 100 Hz (keep every 10th sample)
+- Fan signal: 230 Hz, amplitude 0.5 units
+- Anti-alias filter of this lesson: 4th-order Butterworth low-pass at 40 Hz, applied before decimation
+
+**Find:** where the 230 Hz signal appears after decimation without the filter, and how large it is with the filter.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Alias frequency.** At 100 Hz only frequencies up to 50 Hz can be stored. A frequency $f$ folds to its distance from the nearest multiple of the sample rate:
+
+   $$f_\text{alias} = |230 - 2 \times 100| = 30 \text{ Hz}$$ ✅
+
+2. **Check without the filter.** Make 4 s of the 230 Hz sine at 1000 Hz, keep every 10th sample, and take the FFT. The largest peak is at 30.0 Hz with amplitude 0.50, the full size of the fan signal. ✅
+
+3. **Gain of the anti-alias filter at 230 Hz.** `signal.freqz` for the 4th-order, 40 Hz Butterworth at 1000 Hz gives $|H| = 4.2 \times 10^{-4}$, which is $-67.5$ dB. ✅
+
+4. **Check with the filter.** Filter first with `lfilter`, then keep every 10th sample. The 30 Hz peak is now $2.1 \times 10^{-4}$ units. ✅
+
+5. **Answer and check.** <span data-check="30" data-unit="Hz" data-label="Alias frequency" data-tol="0.1" /> <span data-check="0.00021" data-unit="units" data-label="Alias amplitude with the filter" /> Without the filter the fan appears as a false 30 Hz wave at full size; with the filter before decimation it falls to about 0.04% of its size. Check: the alias lands inside the stored band, so once the samples are dropped no later filter can tell it from a real 30 Hz signal; the order of the steps, filter first and then drop samples, is what saves the data. ✅
+
+</Steps>
+
+</details>
+
+### Open exercises
+
+These are for further study with the project code; they have no worked solution.
 
 1. **Notch filter.** Design a notch filter with `signal.iirnotch` that removes only the 50 Hz power line interference. Compare the result with the low-pass filter.
 
