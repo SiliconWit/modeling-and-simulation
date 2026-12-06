@@ -776,6 +776,115 @@ The fourth plot in the auto-tuner output shows a load disturbance at 500 ms (a s
   </Card>
 </CardGrid>
 
+## Practice problems
+
+All three problems use the motor of this lesson: $R = 0.5$ Ω, $L = 1$ mH, $K_t = K_e = 0.02$ (SI units), $J = 0.0005$ kg·m², $b = 0.001$ N·m·s/rad and a 12 V supply. Picture it driving a small conveyor or a pump.
+
+### Problem 1: Open-loop voltage and response time of the motor
+
+Before tuning a controller, find out what the motor does on its own: what voltage holds 1000 RPM, how fast the motor can go, and how quickly it responds. These numbers set what any controller can achieve.
+
+**Given:**
+- The motor parameters above
+- Target speed 1000 RPM
+
+**Find:** the steady voltage and current at 1000 RPM, the top speed at 12 V, and the time constant of the speed.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Steady state.** Set both rates to zero. The mechanical rule gives $i = b\omega/K_t$, and the electrical rule then gives $V = (Rb/K_t + K_e)\,\omega = 0.045\,\omega$. At $\omega = 104.72$ rad/s:
+
+   $$V = 0.045 \times 104.72 = 4.712 \text{ V}, \qquad i = \frac{0.001 \times 104.72}{0.02} = 5.24 \text{ A}$$ ✅
+
+2. **Top speed at 12 V.**
+
+   $$\omega_\text{max} = \frac{12}{0.045} = 266.7 \text{ rad/s} = 2546 \text{ RPM}$$ ✅
+
+3. **Time constant.** The inductance is small ($L/R = 2$ ms), so the speed behaves almost like a first-order system with
+
+   $$K = \frac{K_t}{Rb + K_tK_e} = 22.22 \;\frac{\text{rad/s}}{\text{V}}, \qquad \tau = \frac{JR}{Rb + K_tK_e} = \frac{0.0005 \times 0.5}{0.0009} = 0.2778 \text{ s}$$ ✅
+
+4. **Check by simulation.** Apply 4.712 V as a step to the two-state model with `solve_ivp`. The speed reaches 63.2% of 1000 RPM at 0.279 s and 98% at 1.085 s, against $\tau \ln 50 = 1.087$ s for the first-order picture. ✅
+
+5. **Answer and check.** <span data-check="4.712" data-unit="V" data-label="Voltage for 1000 RPM" /> <span data-check="2546" data-unit="RPM" data-label="Top speed at 12 V" /> <span data-check="0.2778" data-unit="s" data-label="Speed time constant" /> The motor holds 1000 RPM at 4.71 V and 5.2 A, runs up to about 2550 RPM at 12 V, and takes about 1.1 s to settle on its own. Check: the 2 ms electrical lag is more than 100 times shorter than the 278 ms mechanical lag, which is why this lesson found that the derivative term changes little. A controller can make the motor faster only by applying more than the steady voltage at the start, up to the 12 V limit. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: Why proportional control alone is not enough for a pump
+
+A pump must hold its speed within 2% of the setpoint. An engineer tries a P-only controller and asks how large $K_p$ must be.
+
+**Given:**
+- The motor of this lesson at a setpoint of 1000 RPM (104.72 rad/s)
+- Allowed steady error 2%
+- Steady voltage needed $V = 0.045\,\omega$ (from the first problem), controller voltage $V = K_p(\omega_\text{set} - \omega)$
+
+**Find:** the smallest $K_p$ that keeps the steady error within 2%, and the voltage it asks for at the moment of the step.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Steady speed with P-only.** Set the two voltages equal:
+
+   $$K_p(\omega_\text{set} - \omega) = 0.045\,\omega \quad\Rightarrow\quad \omega = \omega_\text{set}\,\frac{K_p}{K_p + 0.045}$$
+
+   With $K_p = 0.1$ this gives 690 RPM, as the simulation of this lesson showed. ✅
+
+2. **Gain for a 2% error.** We need $\omega/\omega_\text{set} \ge 0.98$:
+
+   $$\frac{K_p}{K_p + 0.045} = 0.98 \quad\Rightarrow\quad K_p = \frac{0.98 \times 0.045}{0.02} = 2.205 \;\frac{\text{V}}{\text{rad/s}}$$ ✅
+
+3. **Voltage at the step.** At the start the whole setpoint is error:
+
+   $$V = 2.205 \times 104.72 = 230.9 \text{ V}$$ ✅
+
+4. **Answer and check.** <span data-check="2.205" data-unit="V/(rad/s)" data-label="Smallest Kp for 2% error" /> <span data-check="230.9" data-unit="V" data-label="Voltage asked at the step" /> P-only control needs $K_p \ge 2.2$ V per rad/s, 22 times the gain used in this lesson, and at the step it asks for about 231 V from a 12 V supply. The output sits at the limit, and a gain this high also makes any speed noise drive the voltage hard. Check: halving the allowed error to 1% roughly doubles the gain again; the error never reaches zero. An integral term removes the error with a small $K_p$, which is the next problem. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: Tune a PI speed controller for a set response time
+
+A conveyor should reach a new speed in about 0.4 s without overshoot, so boxes do not slide. Use the first-order picture of the motor to choose the PI gains, then check them on the full model.
+
+**Given:**
+- First-order motor: $K = 22.22$ (rad/s)/V, $\tau = 0.2778$ s (from the first problem)
+- Choose $K_i/K_p = 1/\tau$, so the integral cancels the motor lag; the loop then behaves as a first-order system with time constant $\tau_c = \tau/(K K_p)$
+- Target $\tau_c = 0.1$ s; step from 0 to 800 RPM (83.78 rad/s); output limited to 0 to 12 V
+
+**Find:** $K_p$ and $K_i$, the voltage at the step, and the 2% settling time on the full two-state model.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Proportional gain.**
+
+   $$K_p = \frac{\tau}{K\,\tau_c} = \frac{0.2778}{22.22 \times 0.1} = 0.125 \;\frac{\text{V}}{\text{rad/s}}$$ ✅
+
+2. **Integral gain.**
+
+   $$K_i = \frac{K_p}{\tau} = \frac{0.125}{0.2778} = 0.45 \;\frac{\text{V}}{\text{rad}}$$ ✅
+
+3. **Voltage at the step.** $K_p \times 83.78 = 10.47$ V, below the 12 V limit, so the output does not saturate and the design formula holds. ✅
+
+4. **Simulate the full loop.** Run the PI controller every 0.1 ms on the two-state motor (current and speed, with the inductance), as in the simulator of this lesson. The speed rises with no overshoot (the largest speed is a hair under 800 RPM), the voltage peaks at 10.49 V, and the speed stays within 2% after 0.386 s. The first-order prediction is $\tau_c \ln 50 = 0.391$ s. ✅
+
+5. **Answer and check.** <span data-check="0.125" data-unit="V/(rad/s)" data-label="Kp" data-tol="0.1" /> <span data-check="0.45" data-unit="V/rad" data-label="Ki" data-tol="0.1" /> <span data-check="0.386" data-unit="s" data-label="2% settling time" /> With $K_p = 0.125$ and $K_i = 0.45$ the conveyor reaches 800 RPM in about 0.39 s with no overshoot. Check: asking for $\tau_c = 0.05$ s would double $K_p$ and need 21 V at the step, so the output would saturate and the response would follow the 12 V limit instead of the design; the supply sets how fast this motor can be made. ✅
+
+</Steps>
+
+</details>
+
 ## Key Takeaways
 
 <InArticleAd />
